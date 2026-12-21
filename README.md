@@ -66,6 +66,33 @@ flowchart TD
 - **What was hard and how I fixed it:** Demonstrating a real race condition on `Serial` required exposing the window between partial prints while multiple tasks were active. Adding a `#define USE_MUTEX` toggle and a mid-print delay when disabled clearly reproduced the garbled output, and re-enabling `serialMutex` completely eliminated the corruption.
 
 ---
+---
+
+## Week 3: Storage and Connectivity (LittleFS + MQTT)
+
+- **What I built:** Expanded the firmware to 5 concurrent FreeRTOS tasks across both cores, adding flash storage with log rotation and resilient MQTT telemetry:
+  - **LittleFS Logger (`TaskLogger`, Core 1):** Receives `SensorData` from `logQueue`, writes timestamped CSV rows (`ts,ax,ay,az,temp`) to `/log.csv` under `fsMutex`, and automatically rotates `/log.csv` to `/log.bak` once it reaches `2048 B`.
+  - **MQTT Publisher & Auto-Reconnect (`TaskMQTT`, Core 0):** Connects to `Wokwi-GUEST` Wi-Fi and `broker.hivemq.com:1883` using `PubSubClient`, publishing JSON payloads to `altrion/yuuvikruz/sensorhub`. Automatically reconnects if Wi-Fi or MQTT drops.
+  - **Offline Buffering (`mqttQueue`):** Buffers up to 20 readings while offline (dropping the oldest if full). `TaskMQTT` peeks before publishing and only dequeues after `mqtt.publish()` succeeds, ensuring zero data loss during brief outages.
+  - **Button Diagnostics (`TaskButton`):** Pressing GPIO 4 reports live `/log.csv` size, `/log.bak` size, and queued MQTT count.
+- **How to run it:**
+  - **Wokwi Simulation:** [Open in Wokwi](https://wokwi.com/projects/483204651994781697)
+  - **Files:** `week3/sketch.ino`, `week3/diagram.json`, `week3/libraries.txt`, `week3/partitions.csv`
+  - **MQTT Client:** Connect to `broker.hivemq.com` (Port `8884`, SSL) on the HiveMQ WebSocket Client and subscribe to `altrion/yuuvikruz/sensorhub`.
+- **Results:**
+  - **Offline Buffering & Log Rotation (Serial Monitor):**
+    ```text
+    [NET] Wi-Fi offline (buffered=3). Reconnecting...
+    [MQTT] Connected to broker.hivemq.com
+    [LITTLEFS] Logged t=81426ms | size=2046/2048 B
+    [LITTLEFS] Log rotated (2072 bytes -> /log.bak)
+    [BUTTON] Press #7 | log.csv=873 B | log.bak=2072 B | queued=0
+    ```
+  - ![Week 3 LittleFS Log Rotation](week3/week3_rotation.png)
+  - ![Week 3 Post-Rotation Status](week3/week3_status.png)
+  - ![Week 3 HiveMQ Live Data](week3/week3_mqtt.png)
+- **What was hard and how I fixed it:** `LittleFS.begin(true)` initially failed in Wokwi with `partition "spiffs" could not be found`. Adding a custom `partitions.csv` with a `spiffs` data partition resolved the mount error and enabled persistent logging and file rotation.
+
 
 ## Tools
 ESP32, Arduino-ESP32 (FreeRTOS), Wokwi Simulator, MPU6050, LittleFS, MQTT
