@@ -22,8 +22,9 @@ flowchart TD
 ```
 
 - **What I built:** Split ESP32 firmware out of `loop()` into 3 concurrent FreeRTOS tasks pinned to Core 1 with distinct priorities (`3`, `2`, `1`), using non-blocking `vTaskDelayUntil()` / `vTaskDelay()` and `millis()` period logging.
-- **How to run it:** [Open in Wokwi](https://wokwi.com/projects/483204651994781697) or flash `week_1/Esp32_RTOS_MULTITASKING.ino` via Arduino IDE (`115200` baud).
+- **How to run it:** [Open in Wokwi](https://wokwi.com/projects/483204651994781697) · Files: `week_1/Esp32_RTOS_MULTITASKING.ino`, `week_1/diagram.json` (`115200` baud).
 - **Results:** Verified accurate periodic execution across all three tasks using `millis()` timestamp deltas without task starvation.
+  ![Week 1 Wokwi Simulation](week_1/screenshot_wowki.png)
 - **What was hard & how I fixed it:** Moving away from blocking `delay()` in `loop()`. Using `vTaskDelayUntil()` for the highest-priority sensor task prevented cumulative timing drift.
 
 ---
@@ -48,7 +49,7 @@ flowchart LR
   - **Queue (`sensorQueue`):** Decouples `TaskSensorRead` from `TaskSerialReport` by passing `SensorData` structs with zero CPU polling.
   - **Mutex (`serialMutex`):** Guards `Serial` inside `safePrint()` so concurrent tasks cannot interleave output mid-line.
   - **ISR + Binary Semaphore (`btnSem`):** Minimal `IRAM_ATTR btnISR()` signals `TaskButton` via `xSemaphoreGiveFromISR()` for 200 ms debounced press counting.
-- **How to run it:** [Open in Wokwi](https://wokwi.com/projects/483204651994781697) · Files in `week_2/`. Toggle `#define USE_MUTEX` (`0` vs `1`) to compare unprotected vs. mutex-protected output.
+- **How to run it:** [Open in Wokwi](https://wokwi.com/projects/483204651994781697) · Files: `week_2/esp32_multitasking_rtos.ino`, `week_2/diagram_2.json`. Toggle `#define USE_MUTEX` (`0` vs `1`) to compare unprotected vs. mutex-protected output.
 - **Results:**
   - **Without Mutex (`USE_MUTEX 0`) — Garbled, interleaved output:**
     ```text
@@ -58,14 +59,14 @@ flowchart LR
     [BUTTON[HEARTBEAT] t=33346ms | Ax=4.90 Ay=3.43 Az=5.39 | T=15.6C
     ] Button pressed! Count = 9
     ```
-    ![Week 2 Without Mutex](week_2/week2_no_mutex.png)
+    ![Week 2 Without Mutex](week_2/screenshot_without_mutex.png)
   - **With Mutex (`USE_MUTEX 1`) — Clean, atomic lines:**
     ```text
     [BUTTON] Button pressed! Count = 7
     [HEARTBEAT] LED toggled
     [REPORT] t=11346ms | Ax=4.90 Ay=3.43 Az=5.39 | T=15.6C
     ```
-    ![Week 2 With Mutex](week_2/week2_with_mutex.png)
+    ![Week 2 With Mutex](week_2/screenshot_with_mutex.png)
 - **What was hard & how I fixed it:** Reproducing a visible UART race condition required widening the mid-print window when `USE_MUTEX` is `0`; re-enabling `serialMutex` completely eliminated the corruption.
 
 ---
@@ -94,7 +95,7 @@ flowchart LR
   - **MQTT Publisher & Auto-Reconnect (`TaskMQTT`, Core 0):** Connects to `Wokwi-GUEST` Wi-Fi and `broker.hivemq.com:1883` via `PubSubClient`, publishing JSON to `altrion/yuuvikruz/sensorhub` with automatic Wi-Fi/MQTT recovery.
   - **Offline Buffering (`mqttQueue`):** Buffers up to 20 readings while offline (dropping oldest if full) and peeks before dequeuing so payloads are only removed after a confirmed publish.
   - **Button Diagnostics (`TaskButton`):** Prints live `/log.csv` size, `/log.bak` size, and queued MQTT count on press.
-- **How to run it:** [Open in Wokwi](https://wokwi.com/projects/483204651994781697) · Files in `week3/` (`sketch.ino`, `diagram.json`, `libraries.txt`, `partitions.csv`). Subscribe to `altrion/yuuvikruz/sensorhub` on `broker.hivemq.com` (Port `8884`, SSL).
+- **How to run it:** [Open in Wokwi](https://wokwi.com/projects/483204651994781697) · Files: `week_3/sketch.ino`, `week_3/diagram_3.json`. Subscribe to `altrion/yuuvikruz/sensorhub` on `broker.hivemq.com` (Port `8884`, SSL).
 - **Results:**
   ```text
   [NET] Wi-Fi offline (buffered=3). Reconnecting...
@@ -103,9 +104,9 @@ flowchart LR
   [LITTLEFS] Log rotated (2072 bytes -> /log.bak)
   [BUTTON] Press #7 | log.csv=873 B | log.bak=2072 B | queued=0
   ```
-  ![Week 3 LittleFS Log Rotation](week3/rotation_log.png)
-  ![Week 3 Post-Rotation Status](week3/status_log.png)
-  ![Week 3 HiveMQ Live Data](week3/mqtt_log.png)
+  ![Week 3 LittleFS Log Rotation](week_3/rotation_log.png)
+  ![Week 3 Post-Rotation Status](week_3/status_log.png)
+  ![Week 3 HiveMQ Live Data](week_3/mqtt_log.png)
 - **What was hard & how I fixed it:** `LittleFS.begin(true)` initially failed in Wokwi with `partition "spiffs" could not be found`. Adding a custom `partitions.csv` with a `spiffs` data partition fixed the mount error and enabled persistent logging and rotation.
 
 ---
