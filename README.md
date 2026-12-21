@@ -103,9 +103,9 @@ flowchart LR
   [LITTLEFS] Log rotated (2072 bytes -> /log.bak)
   [BUTTON] Press #7 | log.csv=873 B | log.bak=2072 B | queued=0
   ```
-  ![Week 3 LittleFS Log Rotation](week3/week3_rotation.png)
-  ![Week 3 Post-Rotation Status](week3/week3_status.png)
-  ![Week 3 HiveMQ Live Data](week3/week3_mqtt.png)
+  ![Week 3 LittleFS Log Rotation](week3/rotation_log.png)
+  ![Week 3 Post-Rotation Status](week3/status_log.png)
+  ![Week 3 HiveMQ Live Data](week3/mqtt_log.png)
 - **What was hard & how I fixed it:** `LittleFS.begin(true)` initially failed in Wokwi with `partition "spiffs" could not be found`. Adding a custom `partitions.csv` with a `spiffs` data partition fixed the mount error and enabled persistent logging and rotation.
 
 ---
