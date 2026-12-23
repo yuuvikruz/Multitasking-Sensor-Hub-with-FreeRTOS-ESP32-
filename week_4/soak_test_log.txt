@@ -1,0 +1,12 @@
+================ SYSTEM HEALTH ================
+Uptime: 3608 s | Readings: 3606 | Dropped(Log:0, MQTT:0)
+Reconnects -> Wi-Fi: 2 | MQTT: 4 | Queued MQTT: 0
+Heap -> Free: 202956 B | Min Free: 190936 B
+Stack High-Water Marks (min free bytes remaining):
+  Sensor:    1600 B (alloc 3072)
+  Logger:    820 B (alloc 3584)
+  MQTT:      3384 B (alloc 6144)
+  Heartbeat: 744 B (alloc 1536)
+  Button:    1416 B (alloc 2048)
+  Monitor:   1312 B (alloc 3072)
+===============================================
