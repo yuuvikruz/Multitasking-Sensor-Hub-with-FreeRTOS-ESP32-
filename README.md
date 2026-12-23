@@ -1,6 +1,6 @@
 # Multitasking Sensor Hub with FreeRTOS (ESP32)
 
-An ESP32 firmware architecture demonstrating concurrent FreeRTOS tasks, inter-task communication (queues, mutexes, ISRs), LittleFS flash logging with rotation, resilient MQTT publishing, and task watchdog/stack monitoring.
+An ESP32 firmware architecture demonstrating concurrent FreeRTOS tasks, inter-task communication (queues, mutexes, ISRs), LittleFS flash logging with rotation, resilient MQTT publishing, task watchdog recovery, and stack/heap profiling.
 
 ## Pinout (Wokwi & Hardware)
 | Component | Pin | ESP32 GPIO | Notes |
@@ -108,6 +108,42 @@ flowchart LR
   ![Week 3 Post-Rotation Status](week_3/status_log.png)
   ![Week 3 HiveMQ Live Data](week_3/mqtt_log.png)
 - **What was hard & how I fixed it:** `LittleFS.begin(true)` initially failed in Wokwi with `partition "spiffs" could not be found`. Adding a custom `partitions.csv` with a `spiffs` data partition fixed the mount error and enabled persistent logging and rotation.
+
+---
+
+## Week 4: Reliability, Watchdogs, and Soak Testing
+
+### System Architecture & Task Table
+| Task | Core | Priority | Period / Trigger | Allocated Stack | Min Free Stack (HWM) | WDT Monitored | Role |
+| :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
+| **`TaskSensorRead`** | 1 | 3 | `1000 ms` (`vTaskDelayUntil`) | `3072 B` | `1488 B` | Yes | Samples MPU6050 over I2C; feeds `logQueue` & `mqttQueue` |
+| **`TaskButton`** | 1 | 3 | GPIO 4 `FALLING` ISR (`btnSem`) | `2048 B` | `1416 B` | No | 200 ms debounced press counter & diagnostics |
+| **`TaskLogger`** | 1 | 2 | Event-driven (`logQueue`) | `3584 B` | `820 B` | Yes | Appends CSV to LittleFS; rotates `/log.csv` → `/log.bak` at `2048 B` |
+| **`TaskMQTT`** | 0 | 2 | Event-driven (`mqttQueue`) | `6144 B` | `3384 B` | No | Wi-Fi/MQTT auto-reconnect + peek-before-dequeue publishing |
+| **`TaskHeartbeat`** | 1 | 1 | `500 ms` (`vTaskDelay`) | `1536 B` | `744 B` | Yes | Toggles status LED on GPIO 2 |
+| **`TaskMonitor`** | 1 | 1 | `10 s` (`vTaskDelay`) | `3072 B` | `1312 B` | No | Prints uptime, drops, reconnects, heap, & stack HWMs; listens for `'h'` hang trigger |
+
+- **What I built:**
+  - **Task Watchdog (`esp_task_wdt`):** Configured a 5-second Task Watchdog Timer monitoring `TaskSensorRead`, `TaskLogger`, and `TaskHeartbeat`. Sending `'h'` over Serial intentionally locks `TaskSensorRead` in an infinite loop, triggering a `TASK_WDT` panic/reboot and logging `[BOOT] Reset reason: TASK_WDT (Watchdog Recovery)` on restart.
+  - **Stack & Heap Profiling:** Added `TaskMonitor` to report `uxTaskGetStackHighWaterMark()`, `ESP.getFreeHeap()`, and `ESP.getMinFreeHeap()` every 10 seconds, then right-sized all 6 task stacks with safe headroom.
+  - **Soak-Test Instrumentation:** Added live counters for total readings, dropped LittleFS/MQTT items, and Wi-Fi/MQTT reconnects.
+- **How to run it:** [Open in Wokwi](https://wokwi.com/projects/483204651994781697) · Files in `week_4/` (`sketch.ino`, `diagram.json`, `libraries.txt`, `partitions.csv`). Type `h` in the Serial Monitor to test watchdog hang recovery.
+- **Soak-Test Results (1-Hour Target & 4.6-Hour Extended Run):**
+
+| Metric | 1-Hour Mark (`3608 s`) | Extended Run (`16867 s` / 4.6 hr) |
+| :--- | :--- | :--- |
+| **Total Readings** | `3,606` | `16,865` |
+| **Dropped (LittleFS Log)** | `0` | `0` |
+| **Dropped (MQTT Buffer)** | `0` | `8,621` *(after Wokwi Wi-Fi gateway dropped at ~2.3 hr)* |
+| **Wi-Fi / MQTT Reconnects** | `2` / `4` | `2,943` / `5` |
+| **Free Heap / Min Free Heap** | `202,956 B` / `190,936 B` | `204,868 B` / `190,936 B` |
+| **Memory Leaks / False WDT Resets** | `0` | `0` |
+
+- **Evidence & Demo:**
+  - **Demo Video:** [Watch Project Demo (`Final_Video.mp4` on Google Drive)](https://drive.google.com/drive/folders/1V23irgbtQVOH61cwMGOO73r9KZ3u0ETA?usp=drive_link)
+  - **Raw Soak-Test Log:** [View 4.6-Hour Soak-Test Log](week_4/soak_test_log.txt)
+  - ![Week 4 Watchdog Recovery](week_4/wdt_recovery.png)
+- **What was hard & how I fixed it:** Keeping the system resilient across both real-time hangs and long-term network outages. Separating network I/O onto Core 0 ensured that even when Wokwi's virtual Wi-Fi went offline after 2.3 hours, Core 1 continued sampling, rotating LittleFS logs with zero drops, and feeding the watchdog without stalling.
 
 ---
 
