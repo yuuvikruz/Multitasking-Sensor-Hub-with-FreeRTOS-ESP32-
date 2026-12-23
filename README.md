@@ -127,7 +127,7 @@ flowchart LR
   - **Task Watchdog (`esp_task_wdt`):** Configured a 5-second Task Watchdog Timer monitoring `TaskSensorRead`, `TaskLogger`, and `TaskHeartbeat`. Sending `'h'` over Serial intentionally locks `TaskSensorRead` in an infinite loop, triggering a `TASK_WDT` panic/reboot and logging `[BOOT] Reset reason: TASK_WDT (Watchdog Recovery)` on restart.
   - **Stack & Heap Profiling:** Added `TaskMonitor` to report `uxTaskGetStackHighWaterMark()`, `ESP.getFreeHeap()`, and `ESP.getMinFreeHeap()` every 10 seconds, then right-sized all 6 task stacks with safe headroom.
   - **Soak-Test Instrumentation:** Added live counters for total readings, dropped LittleFS/MQTT items, and Wi-Fi/MQTT reconnects.
-- **How to run it:** [Open in Wokwi](https://wokwi.com/projects/483204651994781697) · Files in `week_4/` (`sketch.ino`, `diagram.json`, `libraries.txt`, `partitions.csv`). Type `h` in the Serial Monitor to test watchdog hang recovery.
+- **How to run it:** [Open in Wokwi](https://wokwi.com/projects/483204651994781697) · Files in `week_4/` (`sketch.ino`, `diaghram,_4.json`, `partitions.csv`, `soak_test_log.txt`). Type `h` in the Serial Monitor to test watchdog hang recovery.
 - **Soak-Test Results (1-Hour Target & 4.6-Hour Extended Run):**
 
 | Metric | 1-Hour Mark (`3608 s`) | Extended Run (`16867 s` / 4.6 hr) |
@@ -140,9 +140,14 @@ flowchart LR
 | **Memory Leaks / False WDT Resets** | `0` | `0` |
 
 - **Evidence & Demo:**
-  - **Demo Video:** [Watch Project Demo (`Final_Video.mp4` on Google Drive)](https://drive.google.com/drive/folders/1V23irgbtQVOH61cwMGOO73r9KZ3u0ETA?usp=drive_link)
-  - **Raw Soak-Test Log:** [View 4.6-Hour Soak-Test Log](week_4/soak_test_log.txt)
-  - ![Week 4 Watchdog Recovery](week_4/wdt_recovery.png)
+  - **Demo Video:** [Watch Project Demo (`Final_Video.mp4` on Google Drive)](https://drive.google.com/drive/folders/1V23irgbtQVOH61cwMGOO73r9KZ3u0ETA?usp=drive_link) *(also archived in `Final_Video.zip`)*
+  - **Soak-Test Log:** [View 1-Hour Soak-Test Health Log (`soak_test_log.txt`)](week_4/soak_test_log.txt)
+  - **Watchdog Trigger & Hang Simulation:**
+    ![Week 4 Watchdog Trigger](week_4/Screenshot%202026-12-23%20215346.png)
+  - **Boot, LittleFS Mount & Offline Buffering:**
+    ![Week 4 Boot and Offline Buffering](week_4/Screenshot%202026-12-23%20220022.png)
+  - **Live HiveMQ Telemetry:**
+    ![Week 4 HiveMQ Live Data](week_4/Screenshot%202026-12-23%20220137.png)
 - **What was hard & how I fixed it:** Keeping the system resilient across both real-time hangs and long-term network outages. Separating network I/O onto Core 0 ensured that even when Wokwi's virtual Wi-Fi went offline after 2.3 hours, Core 1 continued sampling, rotating LittleFS logs with zero drops, and feeding the watchdog without stalling.
 
 ---
